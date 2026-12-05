@@ -2,3 +2,6 @@
 # Local database and build output for the merchant console
 *.db
 *.db-journal
+
+# Context report hook output
+.claude/context-snapshots/
