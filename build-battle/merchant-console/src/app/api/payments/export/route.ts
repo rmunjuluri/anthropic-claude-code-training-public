@@ -1,25 +1,46 @@
 import { filterPayments, parseFilters, sortPayments } from "@/data/queries"
-import { exportFilename, toCsv } from "@/lib/csv"
-import { NextRequest } from "next/server"
+import { exportFilename, exportLabel, parseColumns, toCsv } from "@/lib/csv"
+import { NextRequest, NextResponse } from "next/server"
 
 /**
- * Exports the payments table as CSV.
+ * Exports payments as CSV (NWP-101).
  *
- * Honors the active filters and reuses the query builder, but the column set
- * and the scope are fixed. Giving ops control over both is NWP-101.
+ * Query params:
+ * - `columns`: comma-separated export columns, in output order. Absent means
+ *   the default set (no card last four). Empty or unknown names are a 400.
+ * - `scope`: `filter` (default) honors the filter params; `all` ignores them.
+ *
+ * Both go through the one query builder, so the export is never limited to
+ * the page the user was looking at.
  */
 export function GET(request: NextRequest) {
-  const filters = parseFilters(request.nextUrl.searchParams)
+  const params = request.nextUrl.searchParams
+
+  const parsed = parseColumns(params.get("columns"))
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 })
+  }
+
+  const scope = params.get("scope") ?? "filter"
+  if (scope !== "filter" && scope !== "all") {
+    return NextResponse.json({ error: "Unknown export scope." }, { status: 400 })
+  }
+
+  // scope=all runs the same builder with no filters applied.
+  const filters = parseFilters(scope === "all" ? new URLSearchParams() : params)
   const rows = sortPayments(
     filterPayments(filters),
     filters.sort,
     filters.direction,
   )
 
-  return new Response(toCsv(rows), {
+  // The label only ever carries an allowlisted status, never client text.
+  const label = exportLabel(scope, filters)
+
+  return new Response(toCsv(rows, parsed.columns), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${exportFilename()}"`,
+      "content-disposition": `attachment; filename="${exportFilename(new Date(), label)}"`,
     },
   })
 }

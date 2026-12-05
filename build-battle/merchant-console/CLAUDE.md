@@ -13,6 +13,24 @@ npm run dev
 
 No database, no seed step, no Docker.
 
+Other commands (run from `build-battle/merchant-console/`):
+
+```bash
+npm test                                   # vitest run, node env, no DOM; only src/**/*.test.ts
+npx vitest run src/lib/csv.test.ts         # one test file
+npx vitest run -t "writes a header row"    # tests matching a name
+npm run lint                               # eslint .
+npm run build                              # production build, also type-checks
+```
+
+`@/*` maps to `src/*` (tsconfig paths; vitest picks it up via `vite-tsconfig-paths`).
+
+## How the pieces connect
+
+- Pages in `src/app/` are server components. They call the query builder in `src/data/queries.ts` directly against the in-memory store rather than fetching their own API. The route handlers in `src/app/api/` are thin wrappers over the same functions, so a list, a page, and an export all see identical filtering.
+- Plain links drive downloads. The Export button on `/payments` opens a drawer (`src/app/payments/export-dialog.tsx`, a client component) where ops pick columns and scope. Its Download button is an `<a href="/api/payments/export?scope=...&columns=...">`, and the route validates both, then returns CSV with a `content-disposition` header. There is no client-side fetch.
+- The CSV serializer in `src/lib/csv.ts` is shared by the export route and its tests. It takes an explicit column list, so changes to what gets exported belong there, not in the route. The column ids, labels and last-four-off default live in `src/lib/export-columns.ts`, which the dialog also imports.
+
 ## Data lives in memory
 
 Seed data is JSON, loaded into a store module at boot. Route handlers read and write that store.
