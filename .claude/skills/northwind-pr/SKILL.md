@@ -13,8 +13,13 @@ The reviewer reads this before the diff. It has to be accurate before it is anyt
 
 Do all of this first. Write nothing until you have.
 
-- **The branch diff.** `git diff main...HEAD --stat`, then the diff itself. If the base is not `main`, use the branch the PR will target.
-- **The git log.** `git log main..HEAD --oneline`, for how the work was sequenced.
+- **Pick the base first.** Use the branch the PR will actually target, not whatever local `main` happens to be: local `main` can be far behind, and a diff against a stale base drags in other people's merged work.
+  - If a PR already exists: `gh pr view --json baseRefName,baseRepository`.
+  - Otherwise, in a fork, the base is the upstream repository's default branch (usually `upstream/main`); with no `upstream` remote it is `origin/main`.
+  - Run `git fetch <remote> <branch>` and use the remote-tracking ref, for example `upstream/main`, as `<base>` below.
+  - Sanity check: if `git diff <base>...HEAD --stat` lists files this branch never touched, or the size is far larger than the commit list suggests, the base is wrong. Stop and fix it before writing.
+- **The branch diff.** `git diff <base>...HEAD --stat`, then the diff itself.
+- **The git log.** `git log <base>..HEAD --oneline --no-merges`, for how the work was sequenced. `--no-merges` keeps merge commits, and the upstream commits they bring in, out of the list. Mention a merge from the base in the description only if it changed something this branch owns (for example a conflict you resolved).
 - **The ticket.** Take the ID from the branch name (`NWP-101-export-options` becomes `NWP-101`) and read `docs/tickets/<ID>.md`. Copy its acceptance criteria exactly; do not paraphrase them.
 - **The spec, if one exists** in `docs/specs/`, so you can say where the build departed from the plan.
 
@@ -27,10 +32,14 @@ Before drafting "How I verified it", find out what was actually run.
 - Look in this conversation for commands that were run and what they printed.
 - For anything you want to cite that was not run yet, run it now if it is safe to (`npm test`, the linter, a type check) and use the real output.
 - Anything that could not be run, or was not, goes in the "Not run" list. It does not go in the verified list.
+- **Check how fresh each result is.** Compare each earlier result with the commits made since it was run (`git log` times, or the order in this conversation). A check that ran before a later commit, merge or rebase is not evidence for the final state of the branch.
+  - Re-run it now if it is safe to.
+  - If you cannot, list it under its own line, "Checked before <what changed>, not re-run since", and say what changed.
+  - Never put such a result in the plain verified list.
 
 ## 3. Write the description
 
-Use exactly these sections, in this order.
+Use exactly these sections, in this order. If the branch has a ticket, the body starts with one line, `Closes <TICKET-ID>`, so the PR links to it. It is not a section. Leave it out when there is no ticket.
 
 ### Title
 
@@ -76,6 +85,8 @@ Ask before running it. Opening a pull request is the user's call, not yours.
 
 - **Never claim a verification step that was not run.** Not a test, not a build, not a click in the browser. If you did not run it, it is not in "How I verified it". This is the one rule with no exceptions.
 - **Never report output you did not see.** Do not write a test count, a status code, or a row count from memory or from what you expect it to be.
+- **Never present an older result as current.** A check that ran before later commits goes under "Checked before ..., not re-run since", never in the plain verified list.
+- **Never diff against a stale or guessed base.** Use the PR's real target, fetched first.
 - **Never tick an acceptance criterion because it was intended.** Tick it because the code satisfies it and you checked.
 - **Never leave an unmet or partial criterion out.** Report it with a note.
 - **Never drop a section or leave a placeholder** such as `TBD` or `<!-- ... -->`.
