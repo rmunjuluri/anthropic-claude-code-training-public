@@ -12,6 +12,12 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/Drawer"
+import {
+  DEFAULT_EXPORT_COLUMNS,
+  EXPORT_COLUMN_LABELS,
+  EXPORT_COLUMNS,
+  type ExportColumn,
+} from "@/lib/export-columns"
 import { Download } from "lucide-react"
 import { useState } from "react"
 
@@ -23,24 +29,14 @@ import { useState } from "react"
  * does.
  */
 
-type Column = { id: string; label: string }
 type Scope = "filter" | "all"
 
-const COLUMNS: Column[] = [
-  { id: "id", label: "Payment ID" },
-  { id: "created_at", label: "Created (UTC)" },
-  { id: "merchant", label: "Merchant" },
-  { id: "description", label: "Description" },
-  { id: "status", label: "Status" },
-  { id: "method", label: "Method" },
-  { id: "card_brand", label: "Card brand" },
-  { id: "last4", label: "Card last four" },
-  { id: "amount", label: "Amount" },
-  { id: "currency", label: "Currency" },
-]
-
-// Card digits are opt-in: these files regularly go to merchants.
-const DEFAULT_SELECTED = COLUMNS.map((c) => c.id).filter((id) => id !== "last4")
+// One list shared with the server (src/lib/export-columns.ts), so a column
+// added there shows up here. Card digits are opt-in: files go to merchants.
+const COLUMNS = EXPORT_COLUMNS.map((id) => ({
+  id,
+  label: EXPORT_COLUMN_LABELS[id],
+}))
 
 export function ExportDialog({
   query,
@@ -52,13 +48,17 @@ export function ExportDialog({
   filteredCount: number
   allCount: number
 }) {
-  const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED)
+  const [selected, setSelected] = useState<ExportColumn[]>([
+    ...DEFAULT_EXPORT_COLUMNS,
+  ])
   const [scope, setScope] = useState<Scope>("filter")
 
   const count = scope === "all" ? allCount : filteredCount
-  const canDownload = selected.length > 0
+  const hasColumns = selected.length > 0
+  const hasRows = count > 0
+  const canDownload = hasColumns && hasRows
 
-  const toggle = (id: string) =>
+  const toggle = (id: ExportColumn) =>
     setSelected((current) =>
       current.includes(id) ? current.filter((c) => c !== id) : [...current, id],
     )
@@ -127,6 +127,11 @@ export function ExportDialog({
                 </label>
               ))}
             </div>
+            {!hasRows && (
+              <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-500">
+                No payments match the current filter, so there is nothing to export.
+              </p>
+            )}
           </fieldset>
 
           <fieldset>
@@ -149,7 +154,7 @@ export function ExportDialog({
                 </label>
               ))}
             </div>
-            {!canDownload && (
+            {!hasColumns && (
               <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-500">
                 Select at least one column to download.
               </p>

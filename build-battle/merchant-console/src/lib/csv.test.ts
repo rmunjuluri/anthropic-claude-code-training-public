@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { Payment } from "@/data/types"
-import { EXPORT_COLUMNS, exportFilename, parseColumns, toCsv } from "./csv"
+import { exportFilename, exportLabel, parseColumns, toCsv } from "./csv"
+import {
+  DEFAULT_EXPORT_COLUMNS,
+  EXPORT_COLUMN_LABELS,
+  EXPORT_COLUMNS,
+} from "./export-columns"
 
 /**
  * The export is the file ops hands to a merchant, so a broken cell is a
@@ -118,6 +123,39 @@ describe("parseColumns", () => {
       ok: true,
       columns: ["id", "amount"],
     })
+  })
+})
+
+describe("exportLabel", () => {
+  const none = { status: "all" as const }
+
+  it("is `all` with no filters, and for scope all whatever the filters are", () => {
+    expect(exportLabel("filter", none)).toBe("all")
+    expect(exportLabel("all", { status: "disputed", merchantId: "mch_01" })).toBe("all")
+  })
+
+  it("names the status when it is the only filter", () => {
+    expect(exportLabel("filter", { status: "disputed" })).toBe("disputed")
+  })
+
+  it("says `filtered` for filters other than status", () => {
+    expect(exportLabel("filter", { ...none, search: "coffee" })).toBe("filtered")
+    expect(exportLabel("filter", { ...none, merchantId: "mch_01" })).toBe("filtered")
+    expect(exportLabel("filter", { ...none, from: "2026-08-01" })).toBe("filtered")
+  })
+
+  it("does not name a narrowed file like the full status set", () => {
+    expect(exportLabel("filter", { status: "disputed", merchantId: "mch_01" })).toBe(
+      "disputed-filtered",
+    )
+  })
+})
+
+describe("export column list", () => {
+  it("has a label for every column and leaves last4 out of the defaults", () => {
+    expect(Object.keys(EXPORT_COLUMN_LABELS).sort()).toEqual([...EXPORT_COLUMNS].sort())
+    expect(DEFAULT_EXPORT_COLUMNS).not.toContain("last4")
+    expect(DEFAULT_EXPORT_COLUMNS).toHaveLength(EXPORT_COLUMNS.length - 1)
   })
 })
 

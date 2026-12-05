@@ -1,5 +1,5 @@
 import { filterPayments, parseFilters, sortPayments } from "@/data/queries"
-import { exportFilename, parseColumns, toCsv } from "@/lib/csv"
+import { exportFilename, exportLabel, parseColumns, toCsv } from "@/lib/csv"
 import { NextRequest, NextResponse } from "next/server"
 
 /**
@@ -34,18 +34,8 @@ export function GET(request: NextRequest) {
     filters.direction,
   )
 
-  // Both values below come from the allowlist in parseFilters, not the client.
-  const hasOtherFilters = Boolean(
-    filters.merchantId || filters.search || filters.from || filters.to,
-  )
-  const label =
-    scope === "all"
-      ? "all"
-      : filters.status && filters.status !== "all"
-        ? filters.status
-        : hasOtherFilters
-          ? "filtered"
-          : "all"
+  // The label only ever carries an allowlisted status, never client text.
+  const label = exportLabel(scope, filters)
 
   return new Response(toCsv(rows, parsed.columns), {
     headers: {
