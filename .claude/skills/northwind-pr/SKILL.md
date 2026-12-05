@@ -14,7 +14,7 @@ The reviewer reads this before the diff. It has to be accurate before it is anyt
 Do all of this first. Write nothing until you have.
 
 - **Pick the base first.** Use the branch the PR will actually target, not whatever local `main` happens to be: local `main` can be far behind, and a diff against a stale base drags in other people's merged work.
-  - If a PR already exists: `gh pr view --json baseRefName,baseRepository`.
+  - If a PR already exists: `gh pr view <number-or-url> --json baseRefName,url`. The repository is in the URL; `gh` has no `baseRepository` field.
   - Otherwise, in a fork, the base is the upstream repository's default branch (usually `upstream/main`); with no `upstream` remote it is `origin/main`.
   - Run `git fetch <remote> <branch>` and use the remote-tracking ref, for example `upstream/main`, as `<base>` below.
   - Sanity check: if `git diff <base>...HEAD --stat` lists files this branch never touched, or the size is far larger than the commit list suggests, the base is wrong. Stop and fix it before writing.
