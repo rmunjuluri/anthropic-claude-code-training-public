@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { Payment } from "@/data/types"
-import { EXPORT_COLUMNS, exportFilename, toCsv } from "./csv"
+import { EXPORT_COLUMNS, exportFilename, parseColumns, toCsv } from "./csv"
 
 /**
  * The export is the file ops hands to a merchant, so a broken cell is a
@@ -76,10 +76,61 @@ describe("toCsv", () => {
   })
 })
 
+describe("parseColumns", () => {
+  it("returns a subset of columns in the order requested", () => {
+    const parsed = parseColumns("amount,id,status")
+    expect(parsed).toEqual({ ok: true, columns: ["amount", "id", "status"] })
+    if (!parsed.ok) throw new Error("expected columns")
+    expect(toCsv([payment], parsed.columns)).toBe(
+      ["amount,id,status", "$250.00,pay_0001,captured"].join("\n"),
+    )
+  })
+
+  it("leaves out the card last four by default", () => {
+    const parsed = parseColumns(null)
+    if (!parsed.ok) throw new Error("expected default columns")
+    expect(parsed.columns).not.toContain("last4")
+    expect(parsed.columns).toHaveLength(EXPORT_COLUMNS.length - 1)
+    expect(toCsv([payment], parsed.columns)).not.toContain("4242")
+  })
+
+  it("includes the last four only when it is asked for", () => {
+    const parsed = parseColumns("id,last4")
+    if (!parsed.ok) throw new Error("expected columns")
+    expect(toCsv([payment], parsed.columns)).toBe(
+      ["id,last4", "pay_0001,4242"].join("\n"),
+    )
+  })
+
+  it("rejects an empty selection instead of producing an empty file", () => {
+    expect(parseColumns("").ok).toBe(false)
+    expect(parseColumns(",").ok).toBe(false)
+    expect(parseColumns(" , ").ok).toBe(false)
+  })
+
+  it("rejects a column that is not on the allowlist, even among valid ones", () => {
+    expect(parseColumns("id,card_number").ok).toBe(false)
+    expect(parseColumns("id; DROP TABLE payments").ok).toBe(false)
+  })
+
+  it("collapses a repeated column", () => {
+    expect(parseColumns("id,amount,id")).toEqual({
+      ok: true,
+      columns: ["id", "amount"],
+    })
+  })
+})
+
 describe("exportFilename", () => {
   it("stamps the UTC date, so two exports on the same day collide by design", () => {
     expect(exportFilename(new Date("2026-03-14T23:00:00.000Z"))).toBe(
       "payments-2026-03-14.csv",
+    )
+  })
+
+  it("puts the scope in the name when there is one", () => {
+    expect(exportFilename(new Date("2026-08-13T09:00:00.000Z"), "disputed")).toBe(
+      "payments-disputed-2026-08-13.csv",
     )
   })
 })
